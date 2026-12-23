@@ -1,0 +1,220 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>AURORA · 极光圣诞树</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#020810;color:#edfefa;font:14px -apple-system,"PingFang SC",sans-serif;user-select:none;overflow:hidden;--a:#83ffdc;--pad:clamp(16px,3.4vw,60px)}
+canvas{position:fixed;inset:0;width:100%;height:100%;touch-action:none;cursor:grab}canvas:active{cursor:grabbing}
+header,footer,section,button,b,aside{display:flex;align-items:center;gap:12px}
+header,footer{position:absolute;left:var(--pad);right:var(--pad);justify-content:space-between;pointer-events:none}
+header{top:max(24px,env(safe-area-inset-top))}footer{bottom:max(32px,env(safe-area-inset-bottom))}
+b{letter-spacing:5px;font:600 17px 'Avenir Next',sans-serif}b svg{width:34px;height:34px;color:var(--a)}
+svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+button{pointer-events:auto;justify-content:center;cursor:pointer;background:#07161bba;border:1px solid #dbfff838;color:inherit;width:44px;height:44px;border-radius:100px;font:inherit;transition:.2s}
+button:hover,button:focus-visible,button[aria-pressed=true]{color:var(--a);border-color:var(--a);outline:none}button:active{transform:scale(.95)}
+#camera{background:var(--a);color:#031915;width:auto;height:50px;padding:0 25px;font-weight:600;letter-spacing:1px;border:none;box-shadow:0 4px 28px #59ffcd25}
+#camera:hover{filter:brightness(1.18)}
+main{position:absolute;bottom:max(32px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);text-align:center}
+#hint{position:absolute;bottom:100%;margin-bottom:16px;left:50%;transform:translateX(-50%);white-space:nowrap;font-size:13px;letter-spacing:1.5px;color:#c3d8db;text-shadow:0 1px 5px black}
+aside{gap:2px}aside button{width:39px;height:44px;background:none;border:none;padding:0}
+aside i{display:block;width:21px;height:21px;background:linear-gradient(140deg,#fff9,transparent 55%),var(--c);border-radius:50%}
+aside button:is(:hover,:focus-visible,[aria-pressed=true]) i{outline:1px solid white;outline-offset:4px}
+dialog{color:inherit;background:#08181e;border:1px solid #acd8d83d;border-radius:18px;padding:26px;width:min(360px,92vw)}dialog::backdrop{background:#0009}h2{font-size:19px;margin:0 0 22px}p{line-height:1.8;color:#c3d8db}dialog button{width:100%;margin-top:20px}
+video{position:fixed;top:86px;right:var(--pad);width:min(25vw,165px);transform:scaleX(-1);border-radius:12px;opacity:.78}
+@media(max-width:650px){header{top:16px}b{font-size:14px;letter-spacing:3px;gap:6px}section{gap:7px}button{width:39px;height:39px}main{bottom:max(22px,env(safe-area-inset-bottom))}footer{bottom:calc(max(22px,env(safe-area-inset-bottom)) + 84px)}aside{flex-direction:column}aside button{width:32px;height:38px}aside i{width:18px;height:18px}footer{align-items:flex-end}#hint{font-size:12px;margin-bottom:12px}}
+@media(max-height:490px){main,footer{bottom:9px}#camera{height:38px}#hint{margin-bottom:6px}header{top:8px}aside{flex-direction:row}footer{align-items:center} }
+</style>
+<canvas aria-label="圣诞树，点击聚散，拖动旋转，空格键切换聚散" tabindex="0"></canvas>
+<header><b><svg viewBox="0 0 40 40"><path id="ray" d="M20 2V38M15 6L20 11L25 6M15 34L20 29L25 34"/><use href="#ray" transform="rotate(60 20 20)"/><use href="#ray" transform="rotate(-60 20 20)"/></svg>AURORA</b>
+<section><button id="sound" title="播放音乐"></button><button id="full" title="全屏"></button></section></header>
+<footer><aside><button title="极光青绿" aria-pressed="true"><i style="--c:#31f8b3"></i></button><button title="冰蓝霓紫"><i style="--c:#888aff"></i></button><button title="玫瑰金"><i style="--c:#ff78ab"></i></button></aside>
+<button id="reset" title="重置视角和粒子"></button></footer>
+<main><div id="hint" role="status">点击聚散 · 拖动旋转</div><section><button id="camera">开启手势</button><button id="help" title="操作指南"></button></section></main>
+<video webkit-playsinline x5-playsinline muted autoplay playsinline hidden></video>
+<dialog><h2>用手势点亮圣诞树</h2><p>开启手势后，单手正对摄像头，保持整只手在画面里。</p><p>张开手掌，让星光散开<br>握紧拳头，让粒子归位<br>左右移动手掌，旋转圣诞树</p><p>也可以点击画面或按空格键切换聚散，左右拖动或按方向键旋转。</p><small>画面仅在本机处理，关闭手势即停止拍摄。</small><button>知道了</button></dialog>
+<script>
+const $=s=>document.querySelector(s),canvas=$('canvas'),g=canvas.getContext('2d',{alpha:false,willReadFrequently:true}),hint=$('#hint'),camera=$('#camera'),video=$('video')
+const icon=d=>'<svg viewBox="0 0 24 24" aria-hidden="true"><path d="'+d+'"/></svg>'
+$('#sound').innerHTML=icon('M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4')
+$('#full').innerHTML=icon('M4 9V4h5m6 0h5v5m0 6v5h-5m-6 0H4v-5')
+$('#reset').innerHTML=icon('M4 10a8 8 0 1 1 1.2 7M4 4v6h6')
+$('#help').innerHTML=icon('M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0M9 9a3 3 0 1 1 5 2.24Q12 12.4 12 14m0 3v.2')
+const hand=icon('M6 13V6a1.5 1.5 0 0 1 3 0v5-8a1.5 1.5 0 0 1 3 0v8-7a1.5 1.5 0 0 1 3 0v7-4a1.5 1.5 0 0 1 3 0v8c0 8-9 9-12 4l-4-7q0-3 4 1Z')
+camera.innerHTML=hand+'开启手势'
+$('#help').onclick=()=>$('dialog').showModal()
+$('dialog button').onclick=()=>$('dialog').close()
+$('#full').onclick=async()=>{try{document.fullscreenElement?await document.exitFullscreen():await document.documentElement.requestFullscreen()}catch{hint.textContent='此浏览器不支持全屏'}}
+let W,H,S,X,Y,bg,colors,sprites,angle=0,spread=0,target=0,velocity=0,drag=null
+const R=Math.random,T=Math.PI*2,sin=Math.sin,cos=Math.cos,pts=[],snow=Array.from({length:690},()=>[R(),R(),R(),R()])
+function add(a,r,y,c,s){pts.push([a,r,y,c,s,R()*T,.28+R()*.65,R()*1.5-.7])}
+for(let k=0;k<10;k++){
+ let h=(k+1)/10
+ for(let j=0;j<26+65*h;j++){
+ let a=R()*T,L=(.28+.12*R())*h+.015
+ for(let i=0;i<24;i++){
+ let u=R()**.68,r=L*u
+ add(a+.25*u+(R()-.5)*.19,r,h-(1-u)*Math.min(.26,h)+.025*sin(a*6+k)+R()*.028-.03*u**7,R()<.05?3:R()<.24?2:R()<.52?1:0,.002+R()**3*.009)
+ }}}
+for(let i=0;i<3200;i++){
+ let t=R(),a=t*T*4.35+.8
+ add(a,(.025+.395*t)+(R()-.5)*.023,t+.012*sin(2*a)+.022*(R()-.5),3,.002+R()**4*.012)
+}
+for(let i=0;i<145;i++){let t=R()**.65;add(R()*T,.37*t+.025,t,R()<.76?4:5,.015+R()*.029)}
+for(let i=0;i<3700;i++){let a=R()*T,r=R()**2*.85;add(a,r,1.08+(R()-.5)*.018,R()<.28?3:1,.001+R()*.007)}
+const layer=document.createElement('canvas')
+layer.style.cssText='pointer-events:none;mix-blend-mode:screen'
+canvas.after(layer)
+let gl=layer.getContext('webgl2',{alpha:false,antialias:false})
+let program
+function setup(){
+ if(!gl)return
+ program=gl.createProgram()
+ function shader(type,src){
+ let sh=gl.createShader(type);gl.shaderSource(sh,'#version 300 es\nprecision highp float;\n'+src);gl.compileShader(sh)
+ if(!gl.getShaderParameter(sh,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(sh))
+ gl.attachShader(program,sh)}
+ shader(gl.VERTEX_SHADER,`
+ in vec4 arhc;in vec4 sfry;
+ uniform vec4 state;uniform vec4 size;
+ out vec4 tint;out float shine;flat out int kind;
+ uniform vec3 palette[6];
+ void main(){
+ float angle=state.x,spread=state.y,t=state.z,f=sfry.y;
+ float b=arhc.x+angle+spread*f,r=arhc.y+spread*sfry.z,z=sin(b)*r;
+ vec2 pos=vec2(size.x*.5,size.w)+size.z*vec2(cos(b)*r,arhc.z+z*.15+spread*(sfry.w+.09*sin(t+f)));
+ gl_Position=vec4((pos/size.xy*2.-1.)*vec2(1,-1),0,1);
+ float l=sfry.x*size.z*(1.+z*.46)*(.89+.19*sin(t*2.+f))*state.w;
+ kind=int(arhc.w);float glow=sin(t*2.4+f*162.);
+ shine=kind>=4&&glow>.55?1.:0.;
+ gl_PointSize=max(1.,l*2.4);
+ tint=vec4(palette[kind],(kind>=4?.87:kind==3?.8:.62)*(.75+glow*.24)*min(1.,.82+z)*min(1.,l*l*4.));
+ }`)
+ shader(gl.FRAGMENT_SHADER,`
+ in vec4 tint;in float shine;flat in int kind;out vec4 color;
+ void main(){
+ vec2 p=abs(gl_PointCoord-.5)*2.4;float r=length(p);
+ vec3 c=tint.rgb;
+ if(kind>=3)c=mix(vec3(1.,.99,.84),c,smoothstep(kind>=4?.13:0.,.22,r));
+ float a=1.-.57*smoothstep(.2,.29,r)-.31*smoothstep(.27,.52,r)-.12*smoothstep(.52,1.,r);
+ float flare=shine*(1.-smoothstep(.025,.065,min(p.x,p.y)))*(1.-smoothstep(0.,1.,length(p*vec2(1.5,1.))));
+ color=vec4((c*a+vec3(1.,.95,.76)*flare)*tint.a,1.);
+ }`)
+ gl.linkProgram(program);if(!gl.getProgramParameter(program,gl.LINK_STATUS))throw Error(gl.getProgramInfoLog(program))
+ gl.useProgram(program);gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pts.flat()),gl.STATIC_DRAW)
+ ;['arhc','sfry'].forEach((name,i)=>{let loc=gl.getAttribLocation(program,name);gl.enableVertexAttribArray(loc);gl.vertexAttribPointer(loc,4,gl.FLOAT,false,32,i*16)})
+ gl.enable(gl.BLEND);gl.blendFunc(gl.ONE,gl.ONE)
+}
+try{setup()}catch(e){console.error(e);gl=null}
+if(!gl)layer.hidden=true
+function drawBatch(t){
+ gl.clear(gl.COLOR_BUFFER_BIT)
+ gl.uniform4f(gl.getUniformLocation(program,'state'),angle,spread,t,canvas.width/W)
+ gl.uniform4f(gl.getUniformLocation(program,'size'),W,H,S,Y)
+ gl.uniform3fv(gl.getUniformLocation(program,'palette[0]'),colors.flatMap(c=>c.slice(1).match(/../g).map(v=>parseInt(v,16)/255)))
+ gl.drawArrays(gl.POINTS,0,pts.length)
+}
+
+function theme(n){
+ colors=[['#00895b','#00f4a1','#88ffef','#ffbd50','#ffae28','#22ffd1'],['#4434ac','#7972ff','#48eeff','#bbeaff','#74caff','#fd66ff'],['#a41352','#ff448b','#ffb6d3','#ffcf80','#ffa440','#ff80ba']][n]
+ document.body.style.setProperty('--a',colors[2])
+ sprites=colors.map((c,i)=>{
+ let el=document.createElement('canvas');el.width=el.height=64;let p=el.getContext('2d'),f=p.createRadialGradient(32,32,0,32,32,32)
+ for(let [k,v] of [[0,i>=3?'#fffce6':c],[.13,i>=4?'#fffee5':c],[.22,c],[.27,c+'70'],[.52,c+'22'],[1,c+'00']])f.addColorStop(k,v)
+ p.fillStyle=f;p.fillRect(0,0,64,64);let img=new Image();img.src=el.toDataURL();return img})
+ bg=g.createRadialGradient(X,Y+.62*S,0,X,Y+.62*S,S*.94)
+ bg.addColorStop(0,colors[0]+'55');bg.addColorStop(.65,colors[0]+'12');bg.addColorStop(1,'#02061000')
+}
+let mode=0
+document.querySelectorAll('aside button').forEach((b,i)=>b.onclick=()=>{$('aside [aria-pressed=true]')?.setAttribute('aria-pressed',false);b.setAttribute('aria-pressed',true);theme(mode=i)})
+function resize(){
+ W=innerWidth;H=innerHeight;let d=Math.min(devicePixelRatio,1.75)
+ canvas.width=W*d;canvas.height=H*d;g.setTransform(d,0,0,d,0,0)
+ layer.width=canvas.width;layer.height=canvas.height;gl?.viewport(0,0,layer.width,layer.height);S=Math.min((H-(H<490?85:154))/1.25,W*.98);X=W/2;Y=(H-(H<490?55:110)-S*1.08)/2+18;theme(mode)
+}
+onresize=resize;resize()
+function flare(x,y,r,c){
+ g.fillStyle=c;g.beginPath()
+ for(let j=0;j<8;j++){let a=T*j/8,l=j%2?.075:1;g.lineTo(x+r*l*cos(a),y+r*l*sin(a)*1.45)}g.fill()
+}
+let last=0
+function frame(ms){
+ if(!sprites.every(s=>s.naturalWidth))return requestAnimationFrame(frame)
+ let dt=Math.min(.18,(ms-last)/1000),t=ms*.001;last=ms
+ angle+=dt*((drag?0:.15)+velocity);velocity*=Math.exp(-dt*3)
+ spread+=(target-spread)*(1-Math.exp(-dt*4))
+ g.globalCompositeOperation='source-over';g.fillStyle='#020610';g.fillRect(0,0,W,H);g.fillStyle=bg;g.fillRect(0,0,W,H)
+ g.globalCompositeOperation='lighter'
+ for(let [u,v,w,p] of snow){
+ let x=u*W+15*sin(t*.38+v*235),y=(v*H+t*(2+w*w*17))%H,l=1+w**6*10
+ g.globalAlpha=.28+.21*sin(p*500+t);g.drawImage(sprites[p>.8?3:2],x-l,y-l,2*l,2*l)
+ if(w>.975)flare(x,y,l*.48,'#defff8')
+ }
+ if(gl)drawBatch(t);else for(let i=0;i<pts.length;i++){
+ let [a,r,h,c,s,f,rr,yy]=pts[i],b=a+angle+spread*f,z=sin(b)*(r+spread*rr)
+ let x=X+S*cos(b)*(r+spread*rr),y=Y+S*(h+z*.15+spread*(yy+.09*sin(t+f)))
+ let l=s*S*(1+z*.46)*(.89+.19*sin(t*2+f)),glow=sin(t*2.4+f*162)
+ g.globalAlpha=(c>=4?.87:c===3?.8:.62)*(.75+glow*.24)*Math.min(1,.82+z)
+ g.drawImage(sprites[c],x-l,y-l,l*2,l*2)
+ if(c>=4&&glow>.55)flare(x,y,l*.76,'#fff6cb')
+ }
+ let y=Y-S*.018,r=S*.058*(1+.045*sin(t*2))
+ g.globalAlpha=1-spread*.85
+ g.shadowColor=colors[3];g.shadowBlur=18;g.fillStyle=colors[3];g.beginPath()
+ for(let i=0;i<10;i++){let a=i*T/10-T/4,l=r*(i%2?.44:1);g.lineTo(X+cos(a)*l,y+sin(a)*l)}g.closePath();g.fill();g.fill();g.shadowBlur=0
+ g.drawImage(sprites[3],X-r*1.5,y-r*1.5,r*3,r*3);flare(X,y,r*1.14,'#fffdd6')
+ g.globalAlpha=1;requestAnimationFrame(frame)
+}
+requestAnimationFrame(frame)
+canvas.onpointerdown=e=>{canvas.setPointerCapture(e.pointerId);drag={x:e.clientX,m:0};velocity=0}
+canvas.onpointermove=e=>{if(!drag)return;let dx=e.clientX-drag.x;drag.m+=Math.abs(dx);drag.x=e.clientX;angle-=dx*5/S;velocity=-dx*.11}
+canvas.onpointerup=()=>{if(drag&&drag.m<7)target=1-target;drag=null}
+canvas.onpointercancel=()=>drag=null
+$('#reset').onclick=()=>{angle=velocity=target=0}
+onkeydown=e=>{if($('dialog').open||e.target.tagName==='BUTTON')return;if(e.code==='Space'&&!e.repeat)target=1-target;if(e.key==='ArrowLeft')velocity=2;if(e.key==='ArrowRight')velocity=-2}
+let audio,timer
+$('#sound').onclick=async function(){
+ if(timer){clearInterval(timer);timer=null;await audio.close();this.title='播放音乐';this.setAttribute('aria-pressed',false);return}
+ audio=new AudioContext();this.title='关闭音乐';this.setAttribute('aria-pressed',true)
+ let notes=[4,4,4,null,4,4,4,null,4,7,0,2,4,null,null,null,5,5,5,5,5,4,4,4,4,2,2,4,2,null,7,null],i=0
+ function bell(){let n=notes[i++%notes.length];if(n===null)return
+ for(let m of [1,2,3]){let o=audio.createOscillator(),v=audio.createGain(),now=audio.currentTime;o.frequency.value=523.25*2**(n/12)*m;v.gain.value=0;v.gain.linearRampToValueAtTime(.065/m**2,now+.018);v.gain.exponentialRampToValueAtTime(.0001,now+2/m);o.connect(v).connect(audio.destination);o.start();o.stop(now+2)}}
+ bell();timer=setInterval(bell,335)
+}
+let stream,model,session=0,active=false,prevX,seen=0
+function stop(msg='点击聚散 · 拖动旋转'){
+ session++;active=false;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;prevX=null;camera.innerHTML=hand+'开启手势';hint.textContent=msg
+}
+function track(id){
+ if(id!==session)return
+ try{
+ let now=performance.now(),p=model.detectForVideo(video,now).landmarks[0]
+ if(p){
+ seen=now
+ let dist=(a,b)=>Math.hypot((p[a].x-p[b].x)*video.videoWidth,(p[a].y-p[b].y)*video.videoHeight)
+ let count=[8,12,16,20].filter(i=>dist(i,0)>dist(i-2,0)*1.18).length
+ if(count>=3)target=1
+ if(count===0)target=0
+ let x=p[9].x
+ if(prevX!=null)angle+=(x-prevX)*6
+ prevX=x
+ hint.textContent=target?'握拳聚拢 · 左右移动旋转':'张掌散开 · 左右移动旋转'
+ }else if(now-seen>400){prevX=null;hint.textContent='请将一只手放入画面'}
+ setTimeout(()=>track(id),60)
+ }catch(e){console.error(e);stop('识别中断，请重新开启')}
+}
+camera.onclick=async()=>{
+ if(active)return stop()
+ active=true;let id=++session;camera.innerHTML=hand+'关闭手势';hint.textContent='请允许使用摄像头'
+ try{
+ let s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'user',width:640,height:480},audio:false})
+ if(id!==session){s.getTracks().forEach(t=>t.stop());return}
+ stream=s;video.srcObject=s;await video.play();if(id!==session)return
+ video.hidden=false;hint.textContent='正在加载手势模型…'
+ if(!model)model=await loadModel()
+ track(id)
+ }catch(e){console.error(e);if(id===session)stop(stream?'模型加载失败，请用新版 Chrome 打开':e.name==='NotAllowedError'?'请允许摄像头权限后重试':'可直接触控，手势请用系统浏览器')}
+}
+onpagehide=()=>stop()
+async function loadModel(){
+ const {HandLandmarker}=await import('./vision.js')
+ return HandLandmarker.createFromOptions({wasmLoaderPath:'./vision_wasm_internal.js',wasmBinaryPath:'./vision_wasm_internal.wasm'},{baseOptions:{modelAssetPath:'./hand_landmarker.task'},runningMode:'VIDEO',numHands:1})
+}
+</script></html>
